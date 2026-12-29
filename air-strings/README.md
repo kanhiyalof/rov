@@ -37,8 +37,12 @@ No camera? **Use mouse or touch**: drag to draw a string, sweep across it to pla
 | --- | --- | --- | --- |
 | H | harp layout | L | record loop, play, add layer |
 | G | chord to strum | K | delete loop |
-| Z | remove last string | R | save a video with sound |
-| C | clear all strings | | |
+| S | constellation, press again for the next | R | save a video with sound |
+| Z | remove last string | C | clear all strings |
+
+The constellations (Orion, Big Dipper, Cassiopeia, Cygnus) are drawn from real star
+positions, so each one has its own set of notes. Strong flicks set off shooting
+stars. Turn the scenery off with **Settings > Space effects**.
 
 If tracking is jumpy, add light in front of you and sit so both hands fit in the picture.
 
@@ -50,6 +54,8 @@ If tracking is jumpy, add light in front of you and sit so both hands fit in the
 | `js/engine.js` | gestures, strings, plucks. Thresholds are in `CFG` at the top |
 | `js/audio.js` | the instruments, computed live, with reverb and echo |
 | `js/loop.js` | loop recorder |
+| `js/space.js` | constellations, starry sky, planet, rocket |
+| `js/logo.js` | the Lab of Future logo |
 | `js/tracker.js` | camera and MediaPipe hand tracking |
 | `js/main.js` | drawing and controls |
 

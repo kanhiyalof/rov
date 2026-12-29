@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Music = require('../js/music.js');
-const { Engine, HandMatcher } = require('../js/engine.js');
+const { CFG, Engine, HandMatcher } = require('../js/engine.js');
 const { Loop } = require('../js/loop.js');
+const Space = require('../js/space.js');
 const { INSTRUMENTS } = require('../js/audio.js');
 
 const OPEN = 0.9, PINCH = 0.1;
@@ -168,4 +169,21 @@ test('instruments are in tune and never clip', () => {
     for (let c = -50; c <= 50; c += 5) { const p = power(f * 2 ** (c / 1200)); if (p > best) { best = p; at = c; } }
     assert.ok(Math.abs(at) <= 10, `${name} at ${f} Hz is ${at} cents off`);
   }
+});
+
+test('constellations keep their true shape and every line is long enough to play', () => {
+  for (const box of [{ x: 0.12, y: 0.07, w: 0.76, h: 0.36 }, { x: 0.12, y: 0.28, w: 0.76, h: 0.8 }]) {
+    for (const c of Space.CONSTELLATIONS) {
+      const { lines } = Space.chart(c, box);
+      for (const [i, [a, b]] of lines.entries()) {
+        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= CFG.minLength, `${c.name} ${c.lines[i]}`);
+        for (const p of [a, b]) {
+          assert.ok(p.x >= box.x - 1e-9 && p.x <= box.x + box.w + 1e-9 && p.y >= box.y - 1e-9 && p.y <= box.y + box.h + 1e-9);
+        }
+      }
+    }
+  }
+  // Orion as seen from the northern hemisphere: Betelgeuse upper left, Rigel lower right.
+  const [, , [betelgeuse], , , , , [, rigel]] = Space.chart(Space.CONSTELLATIONS[0], { x: 0, y: 0, w: 1, h: 1 }).lines;
+  assert.ok(betelgeuse.x < rigel.x && betelgeuse.y < rigel.y);
 });

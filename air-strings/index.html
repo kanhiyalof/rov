@@ -9,7 +9,7 @@
 </head>
 <body>
 <video id="video" playsinline muted hidden></video>
-<canvas id="stage" aria-label="Playing area"></canvas>
+<canvas id="stage" role="img" aria-label="Lab of Future. Playing area"></canvas>
 
 <main id="intro">
   <h1>Air Strings</h1>
@@ -32,6 +32,7 @@
   <div class="group">
     <button data-do="harp" title="Set up eight harp strings (H)">Harp</button>
     <button data-do="chord" title="Set up a chord to strum (G)">Chord</button>
+    <button data-do="stars" title="Play a real constellation, press again for the next one (S)">Stars</button>
     <button data-do="undo" title="Remove the last string (Z)">Undo</button>
     <button data-do="clear" title="Remove all strings (C)">Clear</button>
   </div>
@@ -48,6 +49,7 @@
       <label><input type="checkbox" id="echo"> Echo</label>
       <label><input type="checkbox" id="fingers"> Play with all fingers</label>
       <label><input type="checkbox" id="duet"> Two players (4 hands)</label>
+      <label><input type="checkbox" id="space"> Space effects</label>
       <label><input type="checkbox" id="skeleton"> Show hand skeleton</label>
       <label><input type="checkbox" id="log"> Show live log</label>
       <label><input type="checkbox" id="mirror"> Mirror the camera</label>
@@ -60,6 +62,8 @@
 <script src="js/loop.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/tracker.js"></script>
+<script src="js/space.js"></script>
+<script src="js/logo.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

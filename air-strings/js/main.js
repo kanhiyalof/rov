@@ -7,7 +7,7 @@
   // ---- settings, remembered between visits ----
   const settings = {
     instrument: 'Harp', key: 0, scale: 'Minor', volume: 0.8, light: 0.85, echo: false,
-    fingers: false, duet: false, skeleton: true, log: innerWidth > 700, mirror: true,
+    fingers: false, duet: false, skeleton: true, log: innerWidth > 700, mirror: true, space: true,
   };
   try {
     const saved = JSON.parse(localStorage.getItem('air-strings') || '{}');
@@ -21,6 +21,8 @@
   const tracker = new Tracker(video), matcher = new HandMatcher(), loop = new Loop();
   let mode = 'intro'; // intro | camera | mouse
   let sound = null, skeletons = [], film = null, warmQueue = [], warmed = '';
+  const sky = new Space.Sky(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let extraStars = [], nextConstellation = 0, skyName = '';
   const pointers = new Map(), sparks = [], logLines = [], shakes = new Map();
 
   const engine = new Engine(
@@ -84,11 +86,12 @@
     const s = engine.strings.find((o) => o.id === id);
     if (!s) return;
     shakes.set(id, { t: performance.now(), v: velocity });
-    const count = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 14 + velocity * 40;
+    const count = calm.matches ? 0 : 14 + velocity * 40;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU, v = Math.random() ** 2 * 0.5 * velocity + 0.02;
       sparks.push({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.08, life: 1, note: s.note });
     }
+    if (settings.space && velocity > 0.8) sky.meteor(performance.now());
     if (sparks.length > 700) sparks.splice(0, sparks.length - 700);
   }
 
@@ -118,9 +121,26 @@
   }
 
   // ---- ready-made layouts. Lengths come from the notes, so the length rule still holds ----
-  function preset(kind) {
+  function clearAll() {
     engine.clear();
     shakes.clear();
+    extraStars = [];
+    skyName = '';
+  }
+  function constellation(index, box) {
+    clearAll();
+    const c = Space.CONSTELLATIONS[index], { lines, extra } = Space.chart(c, box);
+    for (const [a, b] of lines) engine.addString(a, b);
+    extraStars = extra;
+    skyName = c.name;
+  }
+  function stars() {
+    const h = view.aspect;
+    constellation(nextConstellation, { x: 0.12, y: 0.13 * h, w: 0.76, h: Math.min(0.64 * h, 0.8) });
+    nextConstellation = (nextConstellation + 1) % Space.CONSTELLATIONS.length;
+  }
+  function preset(kind) {
+    clearAll();
     const h = view.aspect;
     if (kind === 'harp') {
       const notes = Music.scaleRun(settings.key, settings.scale, 60, 8).filter((n) => n <= Music.HIGH);
@@ -207,26 +227,29 @@
       film = null;
       return notice('Recording could not start in this browser.');
     }
-    $('film').textContent = 'Stop and save';
+    $('film').textContent = 'Stop video';
     $('film').className = 'on';
   }
+  let noticeTimer = 0;
   function notice(text) {
     $('hint').textContent = text;
     $('hint').hidden = false;
-    setTimeout(() => coach(''), 4000);
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => coach(''), 4000);
   }
 
   // ---- controls ----
   const actions = {
     harp: () => preset('harp'),
     chord: () => preset('chord'),
+    stars,
     undo: () => engine.undo(),
-    clear: () => { engine.clear(); shakes.clear(); },
+    clear: clearAll,
     loop: () => { loop.press(sound.now); showLoop(); },
     unloop: () => { loop.clear(); showLoop(); },
     film: toggleFilm,
   };
-  const keys = { h: 'harp', g: 'chord', z: 'undo', c: 'clear', l: 'loop', k: 'unloop', r: 'film' };
+  const keys = { h: 'harp', g: 'chord', s: 'stars', z: 'undo', c: 'clear', l: 'loop', k: 'unloop', r: 'film' };
   $('bar').addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]');
     if (b) { actions[b.dataset.do](); b.blur(); }
@@ -278,8 +301,7 @@
   // ---- start ----
   function enter(next) {
     mode = next;
-    engine.clear();
-    shakes.clear();
+    clearAll();
     logLines.length = 0;
     layout();
     $('intro').hidden = true;
@@ -336,6 +358,38 @@
     }
   }
 
+  function drawStar(p, size) {
+    const u = view.scale / 1000;
+    g.fillStyle = 'rgb(170 200 255 / .28)';
+    g.beginPath();
+    g.arc(p.x, p.y, size * 0.62 * u, 0, TAU);
+    g.fill();
+    g.fillStyle = '#fff';
+    Space.flare(g, p.x, p.y, size * u);
+  }
+
+  // The logo is part of the picture, so saved videos carry it too. Its blue
+  // needs a light background, so it sits on a white plate.
+  function drawLogo() {
+    if (!LOGO.complete || !LOGO.naturalWidth) return;
+    const d = view.dpr, w = Math.min(mode === 'intro' ? 250 : 168, innerWidth * 0.42) * d;
+    const h = w * LOGO.naturalHeight / LOGO.naturalWidth, pad = w * 0.06, x = 14 * d, y = 22 * d;
+    g.fillStyle = '#fff';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w + pad * 2, h + pad * 2, 9 * d); else g.rect(x, y, w + pad * 2, h + pad * 2);
+    g.fill();
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(LOGO, x + pad, y + pad, w, h);
+    if (!skyName || mode === 'intro') return;
+    g.font = `600 ${22 * d}px system-ui, sans-serif`;
+    g.textAlign = 'left';
+    g.lineWidth = 4 * d;
+    g.strokeStyle = 'rgb(8 11 31 / .6)';
+    g.fillStyle = '#fff';
+    g.strokeText(skyName, x + 2 * d, y + h + pad * 2 + 30 * d);
+    g.fillText(skyName, x + 2 * d, y + h + pad * 2 + 30 * d);
+  }
+
   function drawString(s, now) {
     const a = px(s.a), b = px(s.b), u = view.scale / 1000;
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
@@ -378,11 +432,15 @@
     g.lineWidth = 2.6 * u;
     trace(0);
 
-    g.strokeStyle = '#fff';
-    g.lineWidth = 2 * u;
-    g.beginPath();
-    for (const p of [a, b]) { g.moveTo(p.x + nx * 8 * u, p.y + ny * 8 * u); g.lineTo(p.x - nx * 8 * u, p.y - ny * 8 * u); }
-    g.stroke();
+    if (settings.space) {
+      for (const p of [a, b]) drawStar(p, 13 + 9 * ring);
+    } else {
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2 * u;
+      g.beginPath();
+      for (const p of [a, b]) { g.moveTo(p.x + nx * 8 * u, p.y + ny * 8 * u); g.lineTo(p.x - nx * 8 * u, p.y - ny * 8 * u); }
+      g.stroke();
+    }
 
     // The name shows while the string is being handled and just after it sounds.
     const held = s.holdA || s.holdB || s.bend, show = held ? 1 : Math.max(0, 1.4 - age);
@@ -447,8 +505,12 @@
   function drawLoopBar() {
     if (loop.state === 'idle') return;
     const recording = loop.state !== 'play', d = view.dpr;
+    const x = view.w * (loop.state === 'record' ? 1 : loop.position(sound.now));
     g.fillStyle = recording ? '#ff4b3e' : '#ffd84d';
-    g.fillRect(0, 0, view.w * (loop.state === 'record' ? 1 : loop.position(sound.now)), 5 * d);
+    if (settings.space && loop.state !== 'record') {
+      g.fillRect(0, 8 * d, x - 12 * d, 3 * d);
+      Space.rocket(g, x, 9.5 * d, d, calm.matches ? 0.5 : Math.random());
+    } else g.fillRect(0, 0, x, 5 * d);
   }
 
   // ---- main loop ----
@@ -467,7 +529,10 @@
         engine.update(matcher.update(skeletons, now, settings.fingers), now);
       }
     } else if (mode === 'intro' && now > nextDemo) {
-      if (!engine.strings.length) preset('harp');
+      if (!engine.strings.length) {
+        const h = view.aspect, tall = h > 1;
+        constellation(0, tall ? { x: 0.15, y: 0.2 * h, w: 0.7, h: 0.36 * h } : { x: 0.5, y: 0.14 * h, w: 0.42, h: 0.74 * h });
+      }
       const s = engine.strings[demo++ % engine.strings.length];
       const t = 0.3 + Math.random() * 0.3;
       shake(s.id, 0.6, { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t });
@@ -482,10 +547,13 @@
     g.fillStyle = '#101312';
     g.fillRect(0, 0, view.w, view.h);
     if (mode === 'camera') drawVideo();
+    if (settings.space) sky.draw(g, view.w, view.h, view.dpr, now, mode === 'camera', calm.matches);
     if (mode !== 'intro' && settings.log) drawLog(); // under the strings, so it never hides them
     for (const s of engine.strings) drawString(s, now);
+    if (settings.space) for (const p of extraStars) drawStar(px(p), 13);
     if (settings.skeleton) drawHands();
     drawSparks(dt);
+    drawLogo();
     if (mode !== 'intro') drawLoopBar();
   }
   requestAnimationFrame(frame);
