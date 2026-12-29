@@ -186,8 +186,8 @@
       for (let i = 0; i <= n; i++) {
         const E = (i / n) * TAU;
         at(E, P); at(E + 0.001, Q);
-        const out = Q.sub(P).cross(new THREE.Vector3(0, 1, 0)).normalize();
-        for (const s of [-1, 1]) { pos.push(P.x, P.y, P.z); side.push(out.x * s, out.y * s, out.z * s); angle.push(E, s); }
+        const way = Q.sub(P).normalize();
+        for (const s of [-1, 1]) { pos.push(P.x, P.y, P.z); side.push(way.x * s, way.y * s, way.z * s); angle.push(E, s); }
         if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       }
       const g = keep(new THREE.BufferGeometry());
@@ -200,7 +200,8 @@
         transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
         vertexShader: `attribute vec3 side; attribute vec2 angle; varying vec2 vA; uniform float uW;
           void main() { vA = angle; vec4 c = modelViewMatrix * vec4(position, 1.0);
-            vec4 mv = modelViewMatrix * vec4(position + side * uW * -c.z, 1.0); gl_Position = projectionMatrix * mv; }`,
+            vec3 across = normalize(cross(mat3(modelViewMatrix) * side, c.xyz)); // always faces the camera
+            gl_Position = projectionMatrix * vec4(c.xyz + across * uW * -c.z, 1.0); }`,
         fragmentShader: `varying vec2 vA; uniform float uNow, uS, uPing; uniform vec3 uColor;
           void main() {
             float behind = mod(uNow - vA.x, ${TAU.toFixed(6)}) / ${TAU.toFixed(6)};

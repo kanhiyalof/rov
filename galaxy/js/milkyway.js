@@ -372,8 +372,8 @@
       galaxy.material.uniforms.uAlpha.value = 0.4 + 0.6 * smooth(1500, 9000, view);
       compass.material.uniforms.uAlpha.value = smooth(14000, 26000, view);
       compass.visible = view > 14000;
-      starMaterial.uniforms.uLimit.value = 6.6 + 5 * Math.log10(Math.max(1, view / 12));
-      starMaterial.uniforms.uAlpha.value = 1 - 0.995 * smooth(700, 9000, view);
+      starMaterial.uniforms.uLimit.value = 6.6 + 5 * Math.log10(Math.max(1, Math.min(view, 260) / 12));
+      starMaterial.uniforms.uAlpha.value = Math.min(1, 260 / view) ** 0.8;
       hostMaterial.uniforms.uAlpha.value = 1 - 0.98 * smooth(2500, 24000, view);
       for (const h of holes) h.material.uniforms.uAlpha.value = 1;
     }

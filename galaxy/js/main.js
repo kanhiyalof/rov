@@ -350,7 +350,7 @@
     }
   }
   function markDock() {
-    const here = room ? (room.sys.solar ? 'Solar System' : '') : queue.length ? '' : focus.sys === sun ? (cam.want > 12000 ? 'galaxy' : cam.want < 400 ? 'stars' : '') : '';
+    const here = queue.length ? '' : room ? (room.sys.solar ? 'Solar System' : '') : focus.sys === sun ? (cam.want > 12000 ? 'galaxy' : cam.want < 400 ? 'stars' : '') : '';
     for (const b of document.querySelectorAll('[data-go]')) b.classList.toggle('here', b.dataset.go === here);
   }
 
@@ -396,7 +396,7 @@
   }
   function closeResults() { $('results').hidden = true; $('finder').classList.remove('open'); }
   $('search').addEventListener('input', showResults);
-  $('search').addEventListener('focus', showResults);
+  $('search').addEventListener('focus', () => { $('search').value = ''; showResults(); });
   $('finder').addEventListener('keydown', (e) => {
     const items = [...$('list').querySelectorAll('button')], at = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { closeResults(); document.activeElement.blur(); }
@@ -606,7 +606,7 @@
     let over = null;
     for (const s of spots) {
       if (s === hover && !queue.length) {
-        if (s.fresh) { s.hit = pick(s.x, s.y); s.fresh = false; }
+        if (s.fresh || frames % 12 === 0) { s.hit = pick(s.x, s.y); s.fresh = false; }
       } else s.hit = queue.length || s.pinching ? null : pick(s.x, s.y, 44);
       if (s.hit && s === hover) over = s.hit;
       if (s.hit && !tags.includes(s.hit) && !tags.some((t) => t.text === s.hit.text)) {
@@ -701,7 +701,7 @@
     }
 
     const panelOpen = started && !$('panel').hidden && !($('panel').offsetParent === null && getComputedStyle($('panel')).display === 'none');
-    const goal = !started ? { x: W > 900 ? -W * 0.14 : 0, y: W > 900 ? 0 : H * 0.12 } : panelOpen ? (W > 760 || H < 480 ? { x: 165, y: 0 } : { x: 0, y: H * 0.19 }) : touring >= 0 ? { x: 0, y: H * 0.07 } : { x: 0, y: 0 };
+    const goal = !started ? { x: W > 900 ? -W * 0.14 : 0, y: W > 900 ? 0 : H * 0.12 } : panelOpen ? (W > 760 || H < 480 ? { x: 165, y: touring >= 0 ? H * 0.07 : 0 } : { x: 0, y: H * 0.19 }) : touring >= 0 ? { x: 0, y: H * 0.07 } : { x: 0, y: 0 };
     const k = 1 - Math.exp(-dt * 3);
     shift.x += (goal.x - shift.x) * k;
     shift.y += (goal.y - shift.y) * k;
