@@ -24,9 +24,10 @@
     constructor() { this.hands = []; this.next = 1; this.mode = 'none'; this.ref = null; }
 
     // list: landmarks per hand, x from 0 to 1 and already mirrored, y in the same unit.
-    // Returns { turn: {x, y}, zoom, taps: [{x, y}], cursors: [{x, y, pinching}] }.
+    // Returns { turn: {x, y}, zoom, mid, taps: [{x, y}], cursors: [{x, y, pinching}] }.
+  // mid is the point between two pinching hands, or null.
     update(list, now) {
-      const out = { turn: { x: 0, y: 0 }, zoom: 1, taps: [], cursors: [] };
+      const out = { turn: { x: 0, y: 0 }, zoom: 1, mid: null, taps: [], cursors: [] };
       this.hands = this.hands.filter((h) => now - h.seen <= CFG.lost);
       const pairs = [];
       list.forEach((lm, i) => this.hands.forEach((h) => { const d = dist(lm[9], h.palm); if (d < 0.3) pairs.push({ i, h, d }); }));
@@ -61,6 +62,7 @@
         if (this.key === key) {
           out.zoom = this.ref.d / ref.d; // hands apart: closer
           out.turn = { x: ref.x - this.ref.x, y: ref.y - this.ref.y };
+          out.mid = { x: ref.x, y: ref.y };
         }
         this.ref = ref;
       } else if (mode === 'turn') {

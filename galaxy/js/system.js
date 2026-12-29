@@ -69,13 +69,13 @@
     const glowMaterial = (tint, strength) => keep(new THREE.ShaderMaterial({
       uniforms: { uTime: time, uColor: { value: tint }, uS: { value: strength } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'uniform float uTime; varying vec2 vP; void main() { vP = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `varying vec2 vP; uniform float uTime, uS; uniform vec3 uColor; ${NOISE}
+      vertexShader: 'uniform float uTime; varying vec2 vP; varying float vNear; void main() { vP = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vNear = mix(0.12, 1.0, smoothstep(0.15, 1.1, length(mv.xyz) / length(modelMatrix[0].xyz))); mv.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying vec2 vP; varying float vNear; uniform float uTime, uS; uniform vec3 uColor; ${NOISE}
         void main() {
           float r = length(vP); if (r > 1.0) discard;
           float a = atan(vP.y, vP.x), rays = fbm(vec3(cos(a) * 2.5, sin(a) * 2.5, uTime * 0.05));
           float g = 0.055 / (r * r + 0.02) * (0.65 + 0.7 * rays) * pow(1.0 - r, 2.0);
-          gl_FragColor = vec4(mix(uColor, vec3(1.0), clamp(g * 0.25, 0.0, 0.7)) * g * uS, 1.0);
+          gl_FragColor = vec4(mix(uColor, vec3(1.0), clamp(g * 0.25, 0.0, 0.7)) * g * uS * vNear, 1.0);
         }`,
     }));
     const quad = keep(new THREE.PlaneGeometry(1, 1));

@@ -19,6 +19,17 @@
   // Angle 0 is the direction of the Sun, growing the way the galaxy turns.
   const polar = (R, angle, y) => [C - R * Math.cos(angle), y, -R * Math.sin(angle)];
 
+  // The name of the part of the galaxy a point lies in.
+  function regionOf([x, y, z]) {
+    const R = Math.hypot(C - x, z), angle = Math.atan2(-z, C - x);
+    if (Math.abs(y) > 1500) return 'High above the disc of the galaxy';
+    if (R > 16000) return 'Beyond the edge of the disc';
+    if (R < 3600) return 'The central bulge and bar';
+    const k = -(Math.log(R / ARM0) + angle * TAN) / GAP, arm = Math.round(k);
+    if (Math.abs(k - arm) > 0.27) return 'Between two spiral arms';
+    return ['Perseus Arm', 'Sagittarius-Carina Arm', 'Scutum-Centaurus Arm', R > 9000 ? 'Outer Arm' : 'Norma Arm'][((arm % 4) + 4) % 4];
+  }
+
   function create(THREE, { detail, systems, names }) {
     const scene = new THREE.Scene();
     const rnd = randomizer(7), gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(TAU * rnd());
@@ -154,6 +165,28 @@
       far.push([[r * s * Math.cos(t), r * u, r * s * Math.sin(t)], mix(PALE, WARM, rnd()), 0.15 + rnd() ** 4 * 0.7, 900]);
     }
     scene.add(cloud(far, dustMaterial(1.3, 2.2, 1)));
+
+    // ---- stars to fly past in the parts of the galaxy nobody has mapped. One small box of
+    // them repeats around the camera; two sizes of box cross over as we zoom.
+    const wildCount = Math.round(detail * 0.1), boxPos = new Float32Array(wildCount * 3).map(() => rnd()), boxSize = new Float32Array(wildCount).map(() => rnd() ** 5);
+    const drift = [0, 1].map(() => {
+      const g = new THREE.BufferGeometry(), m = additive({ uL: { value: 1 }, uCam: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uTint: { value: new THREE.Color() } }, `
+        attribute float size; uniform float uL, uDpr, uAlpha; uniform vec3 uCam, uTint; varying vec4 vColor;
+        void main() {
+          vec3 p = mod(position * uL - uCam, uL) - uL * 0.5;
+          float edge = 1.0 - smoothstep(0.32, 0.5, length(p) / uL), disc = exp(-abs(p.y + uCam.y) / 350.0);
+          vec4 mv = vec4(mat3(viewMatrix) * p, 1.0);
+          gl_PointSize = (2.4 + size * 11.0) * uDpr;
+          vColor = vec4(mix(uTint, vec3(1.0), fract(position.x * 7.0) * 0.8), min(1.0, 0.6 + size) * edge * disc * uAlpha);
+          gl_Position = projectionMatrix * mv;
+        }`, ROUND);
+      g.setAttribute('position', new THREE.BufferAttribute(boxPos, 3));
+      g.setAttribute('size', new THREE.BufferAttribute(boxSize, 1));
+      const points = new THREE.Points(g, m);
+      points.frustumCulled = false;
+      scene.add(points);
+      return points;
+    });
 
     // ---- real stars. Brightness follows their true magnitude as seen from the camera ----
     const { count, packed } = STAR_DATA;
@@ -362,7 +395,17 @@
     const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
     // view: camera distance from its target; slope: how far above the disc we look from.
-    function update(view, slope, px, dpr, time) {
+    function update(view, slope, px, dpr, time, eye, target) {
+      const octave = Math.log2(Math.max(1, view)), k = Math.floor(octave), R = Math.hypot(target[0] - C, target[2]);
+      const wild = smooth(40, 110, view) * (1 - smooth(1500, 5000, view)) * smooth(500, 1100, Math.hypot(...target)) * (1 - 0.75 * smooth(13000, 19000, R));
+      drift.forEach((d, i) => {
+        const u = d.material.uniforms, L = 3.2 * 2 ** (k + i);
+        d.visible = wild > 0.01;
+        u.uL.value = L;
+        u.uCam.value.copy(eye);
+        u.uAlpha.value = wild * Math.sqrt(i ? octave - k : 1 - (octave - k));
+        u.uTint.value.setRGB(...mix(WARM, BLUE, smooth(2500, 6500, R)));
+      });
       shared.uPx.value = px * 1.0;
       shared.uDpr.value = dpr;
       shared.uView.value = view;
@@ -382,5 +425,5 @@
     return { scene, update, setDetail, arms, namedStars, count: milky.length };
   }
 
-  root.MilkyWay = { create, polar };
+  root.MilkyWay = { create, polar, regionOf };
 })(this);

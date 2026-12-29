@@ -27,12 +27,13 @@
   <div class="row">
     <button id="enter" class="primary" disabled>Loading</button>
     <button id="enterHands" disabled>Explore with your hands</button>
+    <button id="introHelp">How to use</button>
   </div>
   <p id="status" role="status">Turn your sound on.</p>
 </main>
 
 <section id="finder" class="app" aria-label="Search">
-  <input id="search" type="search" placeholder="Find a planet" autocomplete="off" aria-label="Search planets and stars">
+  <input id="search" type="search" placeholder="Where to go?" autocomplete="off" aria-label="Search planets and stars">
   <div id="results" hidden>
     <div id="chips"></div>
     <ul id="list"></ul>
@@ -46,6 +47,11 @@
   <div class="row"><button data-tour="-1">Back</button><button data-tour="1" class="primary">Next</button><button data-tour="0">End tour</button></div>
 </section>
 
+<section id="coach" class="app" hidden aria-live="polite">
+  <div><small></small><h2></h2><p></p></div>
+  <div class="row"><button id="coachSkip">Skip</button><button id="coachEnd">End practice</button></div>
+</section>
+
 <p id="scale" class="app"></p>
 <p id="hint" class="app" hidden></p>
 <div id="hands" class="app" hidden><canvas width="224" height="126"></canvas><p></p></div>
@@ -55,18 +61,30 @@
   <button data-go="stars">Nearby stars</button>
   <button data-go="Solar System">Solar System</button>
   <span></span>
+  <button id="surprise">Surprise me</button>
   <button id="tourButton">Tour</button>
   <button id="handsButton" aria-pressed="false">Hands</button>
   <button id="soundButton" aria-pressed="true">Sound on</button>
-  <button id="aboutButton">About</button>
+  <button id="helpButton">How to use</button>
 </nav>
 
-<dialog id="about">
-  <h2>About this map</h2>
-  <p>Every orange point is a star with planets we know of, and every other bright star near the Sun is real too, all placed by their measured distance and direction. The spiral arms follow radio measurements of the galaxy. The individual specks of the galaxy are illustrated, because no one can photograph the Milky Way from outside.</p>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How to use</h2>
+  <div id="ways"></div>
+  <ol id="steps"></ol>
+  <form method="dialog" class="row"><button type="button" id="practise" class="primary">Practise now</button><button>Close</button></form>
+  <h3>Shortcuts to anywhere</h3>
+  <ul>
+    <li><b>Where to go?</b> Type the name of any planet or star, or choose from the lists.</li>
+    <li><b>Surprise me</b> takes you to a random world.</li>
+    <li><b>Tour</b> shows you the highlights, one by one.</li>
+    <li><b>Milky Way</b> brings you back out whenever you feel lost.</li>
+  </ul>
+  <details><summary>About this map</summary>
+  <p>Every orange point is a star with planets we know of, and every other bright star near the Sun is real too, all placed by their measured distance and direction. The spiral arms follow radio measurements of the galaxy. The other specks of the galaxy are illustrated, because no one can photograph the Milky Way from outside.</p>
   <p>Inside a planetary system, sizes, orbits and speeds are squeezed so that everything fits. The order of the planets, the shape of their orbits and who is faster are real. Colours of exoplanets are a guess from their size and temperature.</p>
   <p id="credits"></p>
-  <form method="dialog"><button class="primary">Close</button></form>
+  </details>
 </dialog>
 
 <script src="js/three.js"></script>
@@ -80,6 +98,7 @@
 <script src="js/sound.js"></script>
 <script src="js/hands.js"></script>
 <script src="js/tracker.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -46,7 +46,7 @@ small { font-size: 14px; color: var(--dim); }
 #list p { margin: 10px; color: var(--dim); }
 
 #panel { position: fixed; top: 20px; right: 20px; width: 330px; max-height: calc(100% - 110px); overflow-y: auto; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-#panel h2, #tour h2, #about h2 { margin: 0; font: 400 21px/1.3 var(--head); overflow-wrap: anywhere; }
+#panel h2, #tour h2, #coach h2, #help h2 { margin: 0; font: 400 21px/1.3 var(--head); overflow-wrap: anywhere; }
 #panel .close { float: right; min-height: 34px; width: 34px; padding: 0; margin: -6px -6px 0 8px; font-size: 20px; line-height: 1; }
 #panel .kind { margin: 4px 0 12px; color: var(--ice); }
 #panel p { margin: 0 0 14px; }
@@ -59,6 +59,8 @@ small { font-size: 14px; color: var(--dim); }
 #panel .worlds { display: grid; gap: 3px; margin: 0 0 14px; }
 #panel > :last-child { margin-bottom: 0; }
 #panel .worlds button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 0 10px; }
+#panel .worlds .tall { display: block; padding: 5px 10px; line-height: 1.3; }
+#panel .tall span, #panel .tall small { display: block; }
 #panel .worlds i { flex: none; width: 24px; display: grid; place-items: center; }
 #panel .worlds i::before { content: ""; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle at 32% 32%, var(--c), var(--b) 62%, #0a0f26); }
 #panel .worlds span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -67,7 +69,7 @@ small { font-size: 14px; color: var(--dim); }
 .compare i { border-radius: 50%; background: radial-gradient(circle at 32% 32%, var(--c), var(--b) 62%, #0a0f26); }
 
 #dock { position: fixed; left: 50%; bottom: 18px; translate: -50%; display: flex; gap: 5px; max-width: calc(100% - 20px); padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow-x: auto; scrollbar-width: none; }
-#dock button { flex: none; background: none; }
+#dock button { flex: none; padding: 0 11px; background: none; }
 #dock button:hover { background: rgb(150 180 255 / .18); }
 #dock button.here { background: rgb(150 180 255 / .2); color: #fff; }
 #dock button[aria-pressed=true]#handsButton { background: var(--red); color: #1c0502; }
@@ -75,25 +77,41 @@ small { font-size: 14px; color: var(--dim); }
 
 #scale { position: fixed; left: 24px; bottom: 24px; margin: 0; max-width: 220px; font-size: 14px; line-height: 1.35; color: var(--dim); pointer-events: none; }
 #hint { position: fixed; top: 24px; left: 50%; translate: -50%; margin: 0; padding: 9px 16px; width: max-content; max-width: min(520px, calc(100% - 32px)); border-radius: 8px; background: var(--panel); text-align: center; pointer-events: none; }
-#tour { position: fixed; left: 50%; bottom: 84px; translate: -50%; width: min(560px, calc(100% - 24px)); padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px; background: rgb(9 14 38 / .88); }
-#tour p { margin: 4px 0 14px; }
+#tour, #coach { position: fixed; left: 50%; bottom: 84px; translate: -50%; width: min(560px, calc(100% - 24px)); padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px; background: rgb(9 14 38 / .88); }
+#tour p, #coach p { margin: 4px 0 14px; }
 #hands { position: fixed; left: 22px; bottom: 74px; width: 224px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: rgb(9 14 38 / .9); }
 #hands canvas { width: 100%; }
 #hands p { margin: 0; padding: 6px 10px; font-size: 14px; }
 
-#about { max-width: 560px; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: #0b1130; color: var(--ink); }
-#about::backdrop { background: rgb(3 5 16 / .7); }
-#about p { margin: 12px 0; }
+#coach { border-color: var(--red); }
+#coach.done { border-color: #7dffb0; }
+#coach.done p { color: #7dffb0; }
+#help { width: min(620px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: #0b1130; color: var(--ink); }
+#help::backdrop { background: rgb(3 5 16 / .7); }
+#help h3 { margin: 0; font-size: 17px; font-weight: 600; }
+#help p { margin: 0; }
+#ways { display: flex; gap: 5px; margin: 14px 0; }
+#ways button { flex: 1; padding: 0 8px; }
+#ways button[aria-pressed=true] { background: var(--ice); color: #0a1130; }
+#help form { margin-bottom: 20px; }
+#steps { margin: 0 0 14px; padding: 0; list-style: none; }
+#steps li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+#steps svg { flex: none; width: 48px; fill: none; stroke: var(--ice); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#steps .dot { fill: var(--red); stroke: none; }
+#help ul { margin: 6px 0 18px; padding-left: 20px; }
+#help details { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); }
+#help summary { cursor: pointer; color: var(--ink); }
+#help details p { margin-top: 10px; }
 a { color: var(--ice); }
 
-@media (max-width: 1080px) { #scale { display: none; } }
+@media (max-width: 1240px) { #scale { display: none; } }
 @media (max-width: 760px) {
   #logo { width: 128px; top: 14px; left: 14px; }
   #finder { top: 12px; left: auto; right: 12px; width: 170px; }
   #finder:focus-within, #finder.open { width: calc(100% - 24px); z-index: 3; }
   #finder.open #search { background: #0b1130; }
-  #dock button { padding: 0 11px; }
-  #panel { top: auto; right: 10px; left: 10px; bottom: 120px; width: auto; max-height: 36%; padding: 14px 16px; }
+  #dock button { padding: 0 6px; font-size: 14px; }
+  #panel { top: auto; right: 10px; left: 10px; bottom: calc(var(--dock, 100px) + 18px); width: auto; max-height: 36%; padding: 14px 16px; }
   #panel h2 { font-size: 18px; }
   .touring #panel { display: none; }
   #dock { left: 10px; right: 10px; translate: none; bottom: 10px; flex-wrap: wrap; justify-content: center; gap: 2px 4px; }
@@ -102,7 +120,7 @@ a { color: var(--ice); }
   body:has(#hands:not([hidden])) #hint { top: 178px; }
   #hands { left: 12px; top: 66px; bottom: auto; width: 132px; }
   #hands p { padding: 4px 8px; font-size: 13px; }
-  #tour { bottom: 120px; padding: 14px 16px; }
+  #tour, #coach { bottom: calc(var(--dock, 100px) + 18px); padding: 14px 16px; }
 }
 @media (max-height: 480px) {
   #panel { top: 10px; bottom: auto; left: auto; right: 10px; width: 300px; max-height: calc(100% - 80px); }

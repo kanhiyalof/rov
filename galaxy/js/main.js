@@ -66,7 +66,9 @@
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 3e6), inside = new THREE.PerspectiveCamera(FOV, 1, 0.05, 30000);
   const cam = { yaw: 2.45, pitch: 0.62, dist: 34000, want: 34000, rate: 6, vx: 0, vy: 0, toYaw: null, toPitch: null, target: [Astro.CENTRE, 0, 0] };
   let W = 1, H = 1, dpr = 1, quality = 1, shift = { x: 0, y: 0 };
-  let focus = { type: 'system', sys: sun };   // what zooming in leads to
+  let focus = { type: 'free' };               // what zooming in leads to: a system, a place, or open space
+  let aim = null;                             // the point we are flying towards: { pos, lock, x, y, time }
+  const did = { turn: 0, fly: 0, move: 0, visit: 0 }; // for the practice tasks
   let room = null;                            // the SystemView we are inside, if any
   let world = -1;                             // index of the planet in focus, -1 for the star
   let slide = { from: new THREE.Vector3(), t: 1 };
@@ -74,11 +76,8 @@
   let queue = [];                             // the legs of a flight
   let idleSince = 0;
 
-  const focusPos = () => (focus.type === 'place' ? focus.place.pos : focus.sys.pos);
-  const minSpace = () => (focus.type === 'place' ? focus.place.size * 0.9 : SPACE_MIN);
-  // Far out, the view centres on the galaxy whatever was in focus.
-  const isFar = () => focus.type === 'place' && focus.place.shape === 'galaxy';
-  const targetFor = (dist) => (isFar() ? focusPos() : lerp3(focusPos(), [Astro.CENTRE, 0, 0], smooth(4500, 26000, dist)));
+  const CENTRE = [Astro.CENTRE, 0, 0], FREE_MIN = 110; // open space: the closest we go when nothing known is near
+  const minSpace = () => (focus.type === 'place' ? focus.place.size * 0.9 : focus.type === 'system' ? SPACE_MIN : FREE_MIN);
   const portrait = () => Math.max(1, 1.12 * H / W);
   const systemFit = () => (room.sys.planets.length ? room.radius * 2.35 : room.starRadius * 6) * portrait();
   const planetFit = (o) => o.size * (o.planet.rings ? 8.5 : 5.4) * portrait();
@@ -112,12 +111,15 @@
   }
 
   // Fly anywhere: back out, cross over, and dive in. Legs run one after another.
+  // dest: 'galaxy', 'stars', { place }, { sys, planet } or { pos, dist } for open space.
   function go(dest) {
-    let next = focus, dist, planet = -1;
-    if (dest === 'galaxy') { next = { type: 'system', sys: sun }; dist = 40000 * (portrait() ** 0.8); }
-    else if (dest === 'stars') { next = { type: 'system', sys: sun }; dist = 42; }
-    else if (dest.place) { next = { type: 'place', place: dest.place }; dist = dest.place.size * (dest.place.shape === 'hole' ? 4 : 3) * portrait(); }
-    else { next = { type: 'system', sys: dest.sys }; planet = dest.planet ?? -1; }
+    let next = { type: 'free' }, dist, planet = -1, t1;
+    if (dest === 'galaxy') { t1 = CENTRE; dist = 40000 * (portrait() ** 0.8); }
+    else if (dest === 'stars') { t1 = sun.pos; dist = 42; }
+    else if (dest.pos) { t1 = dest.pos; dist = dest.dist; }
+    else if (dest.place) { next = { type: 'place', place: dest.place }; t1 = dest.place.pos; dist = dest.place.size * (dest.place.shape === 'hole' ? 4 : 3) * portrait(); }
+    else { next = { type: 'system', sys: dest.sys }; t1 = dest.sys.pos; planet = dest.planet ?? -1; }
+    aim = null;
     idleSince = performance.now();
     cam.vx = cam.vy = 0;
 
@@ -133,7 +135,7 @@
     const d1 = dist ?? SPACE_MIN, start = room ? { target: room.sys.pos, dist: SPACE_MIN } : { target: cam.target, dist: cam.dist };
     const t0 = [...start.target], d0 = start.dist;
     focus = next;
-    const t1 = targetFor(d1), far = gap3(t0, t1);
+    const far = gap3(t0, t1);
     // Rise until the whole trip fits in view, then come down.
     const bump = Math.max(0, Math.log(far * 0.7 + 1e-9) - Math.log(Math.sqrt(d0 * d1)));
     const distAt = (s) => Math.exp(Math.log(d0) + (Math.log(d1) - Math.log(d0)) * s + bump * 4 * s * (1 - s));
@@ -149,26 +151,92 @@
     showPanel();
   }
 
-  function zoom(factor) {
+  // Zooming heads for whatever is at `at` on the screen: a star, a named place, or that
+  // spot in the galaxy. Without `at` it heads for the middle.
+  function zoom(factor, at) {
     if (queue.length) return;
     idleSince = performance.now();
-    cam.rate = 9;
-    cam.want *= factor;
+    did.fly -= Math.log(factor);
     if (room) {
-      const low = world >= 0 ? room.bodies[world].size * 1.5 : room.starRadius * 1.5;
-      cam.want = Math.max(low, cam.want);
-      if (cam.want > SYSTEM_MAX) { cam.target = [...room.sys.pos]; leaveRoom(); cam.dist = SPACE_MIN; cam.want = SPACE_MIN * 2.5; cam.rate = 4; showPanel(); }
-    } else {
-      cam.want = Math.min(SPACE_MAX, cam.want);
-      if (cam.want < minSpace()) {
-        if (focus.type === 'system' && cam.dist < SPACE_MIN * 1.6) { enterRoom(focus.sys); cam.want = systemFit(); cam.rate = 1.8; showPanel(); } else cam.want = minSpace();
+      if (factor < 1 && world < 0 && at) {
+        const hit = pick(at.x, at.y, 26);
+        if (hit?.go.planet >= 0) return lookAtWorld(hit.go.planet);
       }
+      cam.rate = 9;
+      cam.want = Math.max(world >= 0 ? room.bodies[world].size * 1.5 : room.starRadius * 1.5, cam.want * factor);
+      if (world >= 0 && factor > 1 && cam.want > systemFit() * 0.6) return lookAtWorld(-1);
+      if (cam.want > SYSTEM_MAX) { cam.target = [...room.sys.pos]; leaveRoom(); cam.dist = SPACE_MIN; cam.want = SPACE_MIN * 2.5; cam.rate = 4; }
+      return;
+    }
+    cam.rate = 9;
+    if (factor < 1) aimAt(at || middle());
+    cam.want = Math.min(SPACE_MAX, cam.want * factor);
+    if (cam.want >= minSpace()) return;
+    if (focus.type === 'system' && cam.dist < SPACE_MIN * 1.6 && gap3(cam.target, focus.sys.pos) < SPACE_MIN) { enterRoom(focus.sys); cam.want = systemFit(); cam.rate = 1.8; } else cam.want = minSpace();
+  }
+  const middle = () => ({ x: W / 2 - shift.x, y: H / 2 - shift.y });
+
+  function aimAt(at) {
+    const now = performance.now();
+    // One long gesture keeps its goal, even if the hand trembles.
+    if (aim?.lock && now - aim.time < 700 && Math.hypot(at.x - aim.x, at.y - aim.y) < 40) { aim.time = now; return; }
+    const hit = pick(at.x, at.y, cam.dist > 12000 ? 14 : 26);
+    let goal = hit && (hit.go.sys || hit.go.place) ? hit.go : null;
+    if (!goal && cam.dist < 170) goal = nearestTo(at); // close in, there is always a star to head for, if we know one here
+    focus = goal?.sys ? { type: 'system', sys: goal.sys } : goal ? { type: 'place', place: goal.place } : { type: 'free' };
+    aim = { pos: goal ? (goal.sys || goal.place).pos : under(at.x, at.y), lock: !!goal, ...at, time: now };
+  }
+  function nearestTo(at) {
+    let best = null, bestD = H * 0.6;
+    const reach = Math.max(cam.dist * 1.6, 1);
+    const consider = (pos, goal) => {
+      if (gap3(pos, cam.target) > reach) return;
+      const p = project(camera, ...pos), d = p ? Math.hypot(p.x - at.x, p.y - at.y) : Infinity;
+      if (d < bestD) { bestD = d; best = goal; }
+    };
+    consider(sun.pos, { sys: sun });
+    for (const h of systems) consider(h.pos, { sys: h });
+    for (const n of named) consider(n.pos, { sys: n.sys });
+    for (const place of PLACES) consider(place.pos, { place });
+    return best;
+  }
+  // The spot in the galaxy under a point of the screen: on the disc from afar, else at the depth we look at.
+  function under(x, y, flat = cam.dist > 400) {
+    const e = camera.matrixWorld.elements, sx = (x + shift.x - W / 2) / (H / 2) * HALF, sy = -(y + shift.y - H / 2) / (H / 2) * HALF;
+    const from = camera.position.toArray(), dir = [0, 1, 2].map((i) => e[i] * sx + e[4 + i] * sy - e[8 + i]);
+    let t = -from[1] / dir[1];
+    if (!flat || !(t > 0 && t < cam.dist * 3)) t = cam.dist;
+    return inGalaxy(from.map((v, i) => v + dir[i] * t));
+  }
+  function inGalaxy(p) { // keep the traveller within sight of the Milky Way
+    const r = gap3(p, CENTRE), most = 22000;
+    return r > most && cam.dist < 60000 && focus.type === 'free' ? lerp3(CENTRE, p, most / r) : p;
+  }
+  // Slide sideways, as if holding the galaxy at one point of the screen and pulling it to another.
+  function move(x0, y0, x1, y1) {
+    idleSince = performance.now();
+    did.move += Math.hypot(x1 - x0, y1 - y0);
+    if (queue.length) return;
+    if (room) return turn((x1 - x0) * 1.4 / H, (y1 - y0) * 1.4 / H);
+    const a = under(x0, y0), b = under(x1, y1), far = gap3(a, b), most = cam.dist * 3 * Math.hypot(x1 - x0, y1 - y0) / H;
+    const k = far > most ? most / far : 1; // near the horizon a pixel is a very long way
+    cam.target = inGalaxy(cam.target.map((v, i) => v + (a[i] - b[i]) * k));
+    focus = { type: 'free' };
+    aim = null;
+  }
+  // As the distance changes, the view slides: in towards the goal, out towards the whole galaxy.
+  function slideTarget(before, after) {
+    if (after < before && aim) cam.target = lerp3(cam.target, aim.pos, Math.min(1, (1 - after / before) * (aim.lock ? 1.8 : 1)));
+    else if (after > before) {
+      const a = smooth(6000, 30000, before), b = smooth(6000, 30000, after);
+      cam.target = lerp3(cam.target, CENTRE, a > 0.99 ? 1 - before / after : (b - a) / (1 - a));
     }
   }
   function turn(dx, dy) { // radians
     idleSince = performance.now();
     cam.toYaw = cam.toPitch = null;
     cam.sunny = false;
+    did.turn += Math.hypot(dx, dy);
     cam.yaw -= dx;
     cam.pitch = clamp(cam.pitch + dy, -1.5, 1.5);
   }
@@ -184,7 +252,7 @@
   }
   let tags = []; // labels drawn in the last frame, as click targets
 
-  function pick(x, y, reach = 16) {
+  function pick(x, y, reach = 18) {
     for (const t of tags) if (t.go && x > t.x0 - 4 && x < t.x1 + 4 && y > t.y0 - 5 && y < t.y1 + 5) return t;
     let best = null, bestD = reach;
     const consider = (p, r, item) => { const d = Math.hypot(p.x - x, p.y - y) - r; if (d < bestD) { bestD = d; best = item; } };
@@ -203,7 +271,7 @@
       if (p) consider(p, Math.min(60, place.size * 0.4 * H / 2 / HALF / p.depth), { go: { place }, text: place.name });
     }
     const s = project(camera, 0, 0, 0);
-    if (s) consider(s, 3, { go: { sys: sun }, text: 'The Sun and us' });
+    if (s) consider(s, 1, { go: { sys: sun }, text: 'The Sun and us' });
     if (cam.dist < 12000) {
       for (const h of systems) {
         const p = project(camera, ...h.pos);
@@ -216,13 +284,15 @@
 
   // ---------------------------------------------------------------- mouse and touch
   const pointers = new Map();
-  let hover = null, dragged = 0, pinch = 0;
+  let hover = null, dragged = 0, pinch = null, sliding = false, lastTap = { time: 0 };
   top.addEventListener('pointerdown', (e) => {
     top.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragged = pointers.size > 1 ? 99 : 0;
     cam.vx = cam.vy = 0;
-    pinch = 0;
+    pinch = null;
+    sliding = e.button === 2 || e.button === 1 || e.shiftKey;
+    if (e.button === 1) e.preventDefault();
     document.activeElement?.blur();
     closeResults();
   });
@@ -233,39 +303,56 @@
     p.x = e.clientX;
     p.y = e.clientY;
     dragged += Math.hypot(dx, dy);
-    if (pointers.size === 1) {
+    if (pointers.size === 1 && sliding) move(p.x - dx, p.y - dy, p.x, p.y);
+    else if (pointers.size === 1) {
       const k = 4.2 / H;
       turn(dx * k, dy * k);
       cam.vx = dx * k * 30;
       cam.vy = dy * k * 30;
     } else {
-      const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) zoom((pinch / Math.max(20, d)) ** 1.6);
-      turn(dx * 1.4 / H, dy * 1.4 / H);
-      pinch = d;
+      const [a, b] = [...pointers.values()], now = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (pinch) {
+        if (Math.hypot(now.x - pinch.x, now.y - pinch.y) > 0.5) move(pinch.x, pinch.y, now.x, now.y);
+        zoom((pinch.d / now.d) ** 1.6, now);
+      }
+      pinch = now;
     }
   });
   const lift = (e) => {
     if (!pointers.delete(e.pointerId)) return;
-    pinch = 0;
-    if (e.type === 'pointerup' && dragged < 7) { cam.vx = cam.vy = 0; choose(pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 14 : 24)); }
+    pinch = null;
+    if (e.type !== 'pointerup' || dragged >= 7 || e.button > 0) return;
+    cam.vx = cam.vy = 0;
+    const at = { x: e.clientX, y: e.clientY, time: performance.now() }, hit = (e.pointerType === 'mouse' && hover?.hit && Math.hypot(hover.x - at.x, hover.y - at.y) < 3 && hover.hit) || pick(at.x, at.y, e.pointerType === 'mouse' ? 18 : 24);
+    if (hit) choose(hit);
+    else if (at.time - lastTap.time < 420 && Math.hypot(at.x - lastTap.x, at.y - lastTap.y) < 30) leap(at);
+    lastTap = at;
   };
   top.addEventListener('pointerup', lift);
   top.addEventListener('pointercancel', lift);
+  top.addEventListener('contextmenu', (e) => e.preventDefault());
   top.addEventListener('pointerleave', () => { hover = null; });
   top.addEventListener('wheel', (e) => {
     e.preventDefault();
-    zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.012 : 0.0028)));
+    zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.012 : 0.0028)), { x: e.clientX, y: e.clientY });
   }, { passive: false });
-  function choose(hit) { if (hit) go(hit.go); }
+  function choose(hit) { if (hit) { did.visit++; go(hit.go); } }
+  function leap(at) { // double-click: fly to an empty spot
+    if (room || queue.length) return;
+    const near = cam.dist < 900 && nearestTo(at);
+    focus = { type: 'free' };
+    cam.toPitch = 0.3;
+    go(near || { pos: under(at.x, at.y), dist: Math.max(FREE_MIN, cam.dist / 7) });
+  }
 
   addEventListener('keydown', (e) => {
-    if (document.body.classList.contains('start') || /INPUT/.test(e.target.tagName) || $('about').open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.body.classList.contains('start') || /INPUT/.test(e.target.tagName) || guide.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     const turnBy = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
     if (touring >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) tourStep(touring + (e.key === 'ArrowRight' ? 1 : -1));
     else if (turnBy) turn(...turnBy);
     else if (e.key === '+' || e.key === '=') zoom(0.7);
     else if (e.key === '-') zoom(1.4);
+    else if (e.key === '?' || e.key === 'h') guide.open();
     else if (e.key === '/') { e.preventDefault(); $('search').focus(); }
     else if (e.key === 'Escape') { if (touring >= 0) endTour(); else if (room && world >= 0) lookAtWorld(-1); else go('galaxy'); }
   });
@@ -281,20 +368,33 @@
     return i;
   }
   function showPanel() {
-    const box = $('panel'), sys = room ? room.sys : focus.type === 'system' && queue.length && focus.sys !== sun ? focus.sys : null;
+    const box = $('panel'), sys = room ? room.sys : focus.type === 'system' && queue.length ? focus.sys : null;
     box.replaceChildren();
     const close = make('button', { className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { box.hidden = true; } });
     if (room && world >= 0) planetPanel(box, close, room.sys, room.sys.planets[world]);
     else if (sys) systemPanel(box, close, sys);
-    else if (focus.type === 'place') {
+    else if (nearPlace()) {
       const p = focus.place, dl = make('dl');
       row(dl, 'Distance', `about ${Number((p.dist * Astro.LY).toPrecision(3)).toLocaleString('en')} light years`);
       if (p.wide) row(dl, 'Width', `about ${Astro.round(p.wide)} light years`);
       box.append(close, make('h2', { textContent: p.name }), make('p', { className: 'kind', textContent: p.kind }), make('p', { textContent: p.text }), dl);
-    } else { box.hidden = true; markDock(); return; }
+    } else if (inTheOpen()) openPanel(box, close);
+    else { box.hidden = true; markDock(); return; }
     box.hidden = false;
     box.scrollTop = 0;
     markDock();
+  }
+  const nearPlace = () => focus.type === 'place' && (queue.length > 0 || cam.want < focus.place.size * 14 * portrait());
+  const inTheOpen = () => !room && !queue.length && focus.type === 'free' && cam.want < FREE_MIN * 1.6 && gap3(cam.target, sun.pos) > 250;
+  function openPanel(box, close) { // honest about how little of the galaxy is explored
+    const here = cam.target, dl = make('dl'), list = make('div', { className: 'worlds' });
+    row(dl, 'From Earth', `about ${Number((gap3(here, sun.pos) * Astro.LY).toPrecision(2)).toLocaleString('en')} light years`);
+    box.append(close, make('h2', { textContent: 'Unexplored space' }), make('p', { className: 'kind', textContent: MilkyWay.regionOf(here) }),
+      make('p', { textContent: `Nobody has found a planet right here yet. The galaxy has at least 100 billion stars, and we know planets around only ${systems.length.toLocaleString('en')} of them.` }), dl, make('p', { textContent: 'The nearest known planets:' }));
+    for (const [far, h] of systems.map((h) => [gap3(h.pos, here), h]).sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+      list.append(make('button', { className: 'tall', onclick: () => go({ sys: h }) }, make('span', { textContent: systemTitle(h) }), make('small', { textContent: `${Number((far * Astro.LY).toPrecision(2)).toLocaleString('en')} light years away` })));
+    }
+    box.append(list);
   }
   function systemPanel(box, close, sys) {
     const s = sys.star, dl = make('dl'), n = sys.planets.length;
@@ -350,7 +450,7 @@
     }
   }
   function markDock() {
-    const here = queue.length ? '' : room ? (room.sys.solar ? 'Solar System' : '') : focus.sys === sun ? (cam.want > 12000 ? 'galaxy' : cam.want < 400 ? 'stars' : '') : '';
+    const here = queue.length ? '' : room ? (room.sys.solar ? 'Solar System' : '') : cam.want > 12000 ? 'galaxy' : cam.want < 400 && gap3(cam.target, sun.pos) < cam.want ? 'stars' : '';
     for (const b of document.querySelectorAll('[data-go]')) b.classList.toggle('here', b.dataset.go === here);
   }
 
@@ -377,14 +477,16 @@
   const find = (names) => { for (const n of [].concat(names)) { const hit = catalogue.find((c) => c.name === n); if (hit) return hit.dest; } return null; };
 
   const CHIPS = {
+    'Places': () => catalogue.filter((c) => c.dest.place || c.dest.sys === sun && c.dest.planet == null),
     'Famous': () => STORIES.map(([names]) => catalogue.find((c) => c.exo && names.includes(c.name))).filter(Boolean),
     'Like Earth': () => catalogue.filter((c) => c.exo && c.p.habitable && c.p.radius > 0.6 && c.p.radius < 1.7).sort((a, b) => a.exo.dist - b.exo.dist),
     'Nearest': () => catalogue.filter((c) => c.sys).sort((a, b) => a.sys.dist - b.sys.dist),
+    'Farthest': () => catalogue.filter((c) => c.sys).sort((a, b) => b.sys.dist - a.sys.dist),
     'Most planets': () => catalogue.filter((c) => c.sys).sort((a, b) => b.sys.planets.length - a.sys.planets.length),
     'Two suns': () => catalogue.filter((c) => c.sys?.star.two),
     'Hottest': () => catalogue.filter((c) => c.exo).sort((a, b) => b.p.temp - a.p.temp),
   };
-  let chip = 'Famous';
+  let chip = 'Places';
   for (const name in CHIPS) $('chips').append(make('button', { textContent: name, onclick: () => { chip = name; $('search').value = ''; showResults(); } }));
   function showResults() {
     const q = plain($('search').value);
@@ -411,6 +513,15 @@
     else if (e.key === 'ArrowUp') { e.preventDefault(); if (at <= 0) $('search').focus(); else items[at - 1].focus(); }
   });
 
+  // Any distance is equally likely, so that far-off worlds get their turn too.
+  $('surprise').addEventListener('click', () => {
+    endTour();
+    if (Math.random() < 0.2) return go({ place: PLACES[Math.floor(Math.random() * PLACES.length)] });
+    const wanted = 4 * 2000 ** Math.random(), near = [...systems].sort((a, b) => Math.abs(a.dist - wanted) - Math.abs(b.dist - wanted)).slice(0, 12);
+    const sys = near[Math.floor(Math.random() * near.length)];
+    go({ sys, planet: Math.floor(Math.random() * sys.planets.length) });
+  });
+
   // ---------------------------------------------------------------- tour
   let touring = -1;
   const stops = TOUR.map((s) => ({ ...s, dest: s.go === 'galaxy' || s.go === 'stars' ? s.go : find(s.go) })).filter((s) => s.dest);
@@ -419,6 +530,7 @@
     touring = clamp(i, 0, stops.length - 1);
     const s = stops[touring], box = $('tour');
     closeResults();
+    guide.stop();
     box.hidden = false;
     document.body.classList.add('touring');
     box.querySelector('h2').textContent = s.title;
@@ -438,7 +550,6 @@
     const d = e.target.dataset?.go;
     if (d) { endTour(); go(d === 'Solar System' ? { sys: sun } : d); }
   });
-  $('aboutButton').addEventListener('click', () => $('about').showModal());
   $('credits').append(`Planets: ${PLANET_DATA.source}. Stars: `, make('a', { href: 'https://www.astronexus.com/projects/hyg', textContent: 'HYG database', target: '_blank', rel: 'noopener' }), ' by David Nash (CC BY-SA 4.0). Earth picture: NASA Blue Marble. Inspired by ', make('a', { href: 'https://eyes.nasa.gov/apps/exo/', textContent: 'NASA Eyes on Exoplanets', target: '_blank', rel: 'noopener' }), '. This is not a NASA product.');
 
   // ---------------------------------------------------------------- sound
@@ -485,7 +596,7 @@
     $('handsButton').disabled = false;
     if (handsOn) hint(HAND_HELP, 9000);
   });
-  const HAND_HELP = 'Pinch and move to turn. Pinch with both hands and pull apart to fly in. A quick pinch selects.';
+  const HAND_HELP = 'Pinch and move to turn. Pinch with both hands and pull apart to fly to the spot between them. A quick pinch selects.';
 
   function readHands(now) {
     let found = null;
@@ -497,8 +608,13 @@
     // The middle of the camera picture covers the whole screen, so nobody has to stretch.
     const toScreen = (p) => ({ x: ((p.x - 0.5) * 1.35 + 0.5) * W, y: ((p.y / ratio - 0.5) * 1.35 + 0.5) * H });
     cursors = r.cursors.map((c) => ({ ...toScreen(c), pinching: c.pinching }));
-    if (r.turn.x || r.turn.y) { turn(r.turn.x * 5, r.turn.y * 5); cam.vx = r.turn.x * 5 * 12; cam.vy = r.turn.y * 5 * 12; }
-    if (r.zoom !== 1) zoom(r.zoom ** 2.4);
+    if (guide.isOpen) { r.taps = []; r.mid = null; r.turn = { x: 0, y: 0 }; }
+    if (r.mid) {
+      const a = toScreen({ x: r.mid.x - r.turn.x, y: r.mid.y - r.turn.y }), b = toScreen(r.mid);
+      // Hands never stay perfectly still: slide only when the slide is larger than the pull.
+      if (Math.hypot(r.turn.x, r.turn.y) > Math.abs(Math.log(r.zoom)) * 0.12) move(a.x, a.y, b.x, b.y);
+      if (r.zoom !== 1) zoom(r.zoom ** 2.4, b);
+    } else if (r.turn.x || r.turn.y) { turn(r.turn.x * 5, r.turn.y * 5); cam.vx = r.turn.x * 5 * 12; cam.vy = r.turn.y * 5 * 12; }
     for (const t of r.taps) { const p = toScreen(t); choose(pick(p.x, p.y, 44)); }
 
     const w = mini.width, h = mini.height;
@@ -522,7 +638,7 @@
   }
 
   // ---------------------------------------------------------------- labels
-  let hintTimer = 0;
+  let hintTimer = 0, nearHosts = null;
   function hint(text, ms = 6000) {
     $('hint').textContent = text;
     $('hint').hidden = !text;
@@ -537,7 +653,7 @@
     pen.textBaseline = 'middle';
     pen.lineJoin = 'round';
     const blocks = [];
-    for (const id of ['panel', 'finder', 'dock', 'logo', 'tour', 'hands', 'hint']) {
+    for (const id of ['panel', 'finder', 'dock', 'logo', 'tour', 'coach', 'hands', 'hint']) {
       const el = $(id);
       if (!el.hidden) { const r = el.getBoundingClientRect(); if (r.width) blocks.push({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }); }
     }
@@ -585,7 +701,7 @@
           if (!p || (d > 14000 && !place.far) || p.depth > d * 7) continue;
           put(p, place.name, { place }, { color: '#ffd9b0', dot: d > place.size * 12, away: 11 });
         }
-      } else if (focus.type === 'place') put(project(camera, ...focus.place.pos), '', null);
+      }
       if (d < 700 && !queue.length) {
         if (d <= 260) put(home, 'Sun', { sys: sun }, { color: '#ff8b76', size: 15, dot: true, away: 12, force: d < 20 });
         const near = [];
@@ -596,15 +712,27 @@
         }
         near.sort((a, b) => a[0] - b[0]);
         for (const [mag, s] of near.slice(0, 40)) if (mag < 3.2) put(project(camera, ...s.pos), s.name, { sys: s.sys }, { color: s.sys.planets.length ? '#ffab96' : '#d6e2ff' });
-        if (d < 90) {
-          let n = 0;
-          for (const h of systems) {
-            if (n > 16 || h.dist > 40) break;
-            if (h.alias) continue;
-            const p = project(camera, ...h.pos);
-            if (p && p.depth < d * 1.5 && put(p, h.name, { sys: h }, { color: '#ffab96', size: 13 })) n++;
-          }
+      }
+      if (d < 420 && !queue.length) { // stars with planets around the point we look at, wherever that is
+        if (frames % 15 === 0 || !nearHosts) nearHosts = systems.map((h) => [gap3(h.pos, cam.target), h]).filter(([far]) => far < d * 1.1).sort((a, b) => a[0] - b[0]).slice(0, 60);
+        let n = 0;
+        for (const [, h] of nearHosts) {
+          if (n > 16) break;
+          if (!h.alias && put(project(camera, ...h.pos), h.name, { sys: h }, { color: '#ffab96', size: 13 })) n++;
         }
+      }
+    }
+    if (aim && !room && !queue.length && performance.now() - aim.time < 900) { // where this gesture is taking us
+      const p = project(camera, ...aim.pos);
+      if (p) {
+        pen.strokeStyle = '#ff5c42';
+        pen.lineWidth = 2;
+        pen.beginPath();
+        pen.arc(p.x, p.y, 15, 0, 7);
+        for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { pen.moveTo(p.x + x * 11, p.y + y * 11); pen.lineTo(p.x + x * 20, p.y + y * 20); }
+        pen.stroke();
+        const name = focus.type === 'system' ? systemTitle(focus.sys) : focus.type === 'place' ? focus.place.name : '';
+        if (name && !tags.some((t) => t.text === name)) put(p, name, null, { away: 26, size: 15, force: true });
       }
     }
     // What the pointer or a hand is over.
@@ -646,6 +774,8 @@
     top.height = H * sharp;
   }
   addEventListener('resize', resize);
+  // The menu wraps on narrow screens: cards sit on top of it, however tall it gets.
+  new ResizeObserver(() => document.documentElement.style.setProperty('--dock', `${$('dock').offsetHeight}px`)).observe($('dock'));
   resize();
 
   function place(c, target, dist, near) {
@@ -658,7 +788,7 @@
     c.updateMatrixWorld();
   }
 
-  let last = performance.now(), slow = 0, frames = 0, clock = 0, labelsWere = '';
+  let last = performance.now(), slow = 0, frames = 0, clock = 0, labelsWere = '', spotWas = '';
   function frame(now) {
     requestAnimationFrame(frame);
     const real = (now - last) / 1000, dt = Math.min(0.05, real);
@@ -684,9 +814,19 @@
       leg.step(Math.min(1, leg.t / leg.time));
       if (leg.t >= leg.time) { queue.shift(); leg.done(); if (!queue.length && !room) showPanel(); }
     }
+    if (started && !queue.length) { // the panel follows where we are, unless it was closed here
+      const spot = room ? room.sys.name + world : nearPlace() ? focus.place.name : inTheOpen() ? 'open' : '';
+      if (spot !== spotWas) { spotWas = spot; showPanel(); }
+      guide.update(now);
+    }
     if (!queue.length) {
+      const before = cam.dist;
       cam.dist *= Math.exp((Math.log(cam.want) - Math.log(cam.dist)) * (1 - Math.exp(-dt * cam.rate)));
-      if (!room) cam.target = targetFor(cam.dist);
+      if (!room) {
+        slideTarget(before, cam.dist);
+        // Zoomed in all the way but not quite there yet: glide the rest.
+        if (aim?.lock && now - aim.time < 4000) cam.target = lerp3(cam.target, aim.pos, 1 - Math.exp(-dt * (cam.want < minSpace() * 4 ? 2.5 : 0.5)));
+      }
     }
 
     // Turning: glide after a drag, ease to a chosen angle, drift when left alone.
@@ -707,7 +847,7 @@
     }
 
     const panelOpen = started && !$('panel').hidden && !($('panel').offsetParent === null && getComputedStyle($('panel')).display === 'none');
-    const goal = !started ? { x: W > 900 ? -W * 0.14 : 0, y: W > 900 ? 0 : H * 0.12 } : panelOpen ? (W > 760 || H < 480 ? { x: 165, y: touring >= 0 ? H * 0.07 : 0 } : { x: 0, y: H * 0.19 }) : touring >= 0 ? { x: 0, y: H * 0.07 } : { x: 0, y: 0 };
+    const goal = !started ? { x: W > 900 ? -W * 0.14 : 0, y: W > 900 ? 0 : H * 0.12 } : panelOpen ? (W > 760 || H < 480 ? { x: 165, y: touring >= 0 ? H * 0.07 : 0 } : { x: 0, y: H * 0.19 }) : touring >= 0 || guide.practising ? { x: 0, y: H * 0.07 } : { x: 0, y: 0 };
     const k = 1 - Math.exp(-dt * 3);
     shift.x += (goal.x - shift.x) * k;
     shift.y += (goal.y - shift.y) * k;
@@ -716,7 +856,7 @@
     let base = cam.target, spaceDist = cam.dist;
     if (room) { base = room.sys.pos; spaceDist = SPACE_MIN * Math.max(0.0002, cam.dist / SYSTEM_MAX); }
     place(camera, base, spaceDist, Math.max(0.00001, spaceDist * 0.02));
-    milky.update(room ? SPACE_MIN : cam.dist, Math.sin(cam.pitch), px, dpr, clock);
+    milky.update(room ? SPACE_MIN : cam.dist, Math.sin(cam.pitch), px, dpr, clock, camera.position, base);
     renderer.clear();
     renderer.render(milky.scene, camera);
 
@@ -754,6 +894,18 @@
   }
 
   // ---------------------------------------------------------------- opening
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const guide = Guide.create({
+    way: () => (handsOn ? 'hands' : coarse ? 'touch' : 'mouse'),
+    did: () => ({ ...did, flying: queue.length > 0, far: !room && cam.dist > 20000 }),
+    begin: () => { wake(); if (document.body.classList.contains('start')) begin(); endTour(); hint(''); $('panel').hidden = true; },
+    cheer: () => [0, 1, 2].forEach((i) => sound?.note([74, 77, 81][i], 0.08, i * 0.1)),
+  });
+  $('helpButton').addEventListener('click', guide.open);
+  $('introHelp').addEventListener('click', guide.open);
+  let firstVisit = false;
+  try { firstVisit = !localStorage.getItem('explorer-seen'); localStorage.setItem('explorer-seen', '1'); } catch { /* private window */ }
+
   $('enter').textContent = 'Explore';
   $('enter').disabled = $('enterHands').disabled = false;
   function begin() {
@@ -772,18 +924,21 @@
   $('enter').addEventListener('click', () => {
     wake();
     begin();
-    hint(matchMedia('(pointer: coarse)').matches ? 'Drag to turn, pinch to fly in, tap anything to visit it.' : 'Drag to turn, scroll to fly in, click anything to visit it.', 8000);
+    if (firstVisit) { firstVisit = false; guide.open(); }
+    else hint(coarse ? 'Drag to turn, spread two fingers to fly in, tap anything to visit it.' : 'Drag to turn, scroll towards any spot to fly there, click anything to visit it.', 8000);
   });
   $('enterHands').addEventListener('click', async () => {
     wake();
     $('enter').disabled = $('enterHands').disabled = true;
     const ok = await startHands((text, bad) => { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; });
     $('enter').disabled = $('enterHands').disabled = false;
-    if (ok) { begin(); hint(HAND_HELP, 10000); }
+    if (!ok) return;
+    begin();
+    if (firstVisit) { firstVisit = false; guide.open(); } else hint(HAND_HELP, 10000);
   });
   cam.pitch = 0.5;
   cam.dist = 34000;
   cam.want = 34000;
   requestAnimationFrame(frame);
-  window.explorer = { go, find, state: () => ({ cam, room: room && room.sys.name, world, flying: queue.length > 0, fps: frames / slow, quality }) };
+  window.explorer = { go, find, state: () => ({ cam, did, focus: focus.sys?.name || focus.place?.name || focus.type, room: room && room.sys.name, world, flying: queue.length > 0, fps: frames / slow, quality }) };
 })();
