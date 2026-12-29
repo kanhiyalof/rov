@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Strings</title>
+<meta name="description" content="Pull glowing strings out of the air and play them with your hands. By Lab of Future.">
+<meta property="og:title" content="Air Strings by Lab of Future">
+<meta property="og:description" content="Pull glowing strings out of the air and play them with your hands.">
+<meta name="theme-color" content="#0a1033">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101312'/><path d='M7 5v22M16 5v17M25 5v11' stroke='%23ffd84d' stroke-width='2.5' stroke-linecap='round'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<video id="video" playsinline muted hidden></video>
+<video id="video" playsinline muted aria-hidden="true"></video>
 <canvas id="stage" role="img" aria-label="Lab of Future. Playing area"></canvas>
 
 <main id="intro">
@@ -24,6 +28,7 @@
 <p id="hint" hidden></p>
 
 <div id="bar" hidden>
+  <button id="fold" aria-expanded="false" aria-controls="bar">Controls</button>
   <div class="group">
     <label>Sound <select id="instrument"></select></label>
     <label>Key <select id="key"></select></label>

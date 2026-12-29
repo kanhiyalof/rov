@@ -17,7 +17,8 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000> and click **Start camera**.
 
-To share it, put this folder on any static host with https, such as GitHub Pages.
+To put it online, upload this folder to any static host with https, for example by
+dropping it on <https://app.netlify.com/drop>. There is no build step.
 The camera video is processed in the browser and is never uploaded.
 
 ## Play it

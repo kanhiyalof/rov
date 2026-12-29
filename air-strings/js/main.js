@@ -7,7 +7,7 @@
   // ---- settings, remembered between visits ----
   const settings = {
     instrument: 'Harp', key: 0, scale: 'Minor', volume: 0.8, light: 0.85, echo: false,
-    fingers: false, duet: false, skeleton: true, log: innerWidth > 700, mirror: true, space: true,
+    fingers: false, duet: false, skeleton: true, log: Math.min(innerWidth, innerHeight) > 600, mirror: true, space: true,
   };
   try {
     const saved = JSON.parse(localStorage.getItem('air-strings') || '{}');
@@ -276,7 +276,17 @@
       if (el.tagName === 'SELECT') el.blur();
     });
   }
-  addEventListener('pointerdown', (e) => { if (!$('more').contains(e.target)) $('more').open = false; });
+  const fold = (open) => {
+    $('bar').classList.toggle('open', open);
+    $('fold').textContent = open ? 'Hide controls' : 'Controls';
+    $('fold').setAttribute('aria-expanded', open);
+    if (!open) $('more').open = false;
+  };
+  $('fold').addEventListener('click', () => fold(!$('bar').classList.contains('open')));
+  addEventListener('pointerdown', (e) => {
+    if (!$('more').contains(e.target)) $('more').open = false;
+    if (e.target === canvas) fold(false);
+  });
 
   // ---- mouse and touch: each pointer is a hand that pinches while pressed ----
   function point(e) {
