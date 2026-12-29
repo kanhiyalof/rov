@@ -355,7 +355,7 @@
   }
 
   // ---------------------------------------------------------------- search
-  const kindText = (p) => Astro.KIND_NAMES[p.kind].toLowerCase().replace('jupiter', 'Jupiter').replace('neptune', 'Neptune');
+  const kindText = (p) => Astro.KIND_NAMES[p.kind].toLowerCase().replace('jupiter', 'Jupiter').replace('neptune', 'Neptune').replace('earth', 'Earth');
   const catalogue = [
     { name: 'Solar System', note: 'our home', dest: { sys: sun } },
     ...sun.planets.map((p, planet) => ({ name: p.name, note: 'Solar System', dest: { sys: sun, planet }, p })),
@@ -367,7 +367,13 @@
     ]),
   ];
   const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
-  for (const c of catalogue) c.key = plain(c.name);
+  // Catalogues shorten names, so "Proxima Centauri b" also has to find "Proxima Cen b".
+  const LONG = [['KOI-351', 'Kepler-90'], ['KOI-55', 'Kepler-70'], ['Proxima Cen', 'Proxima Centauri'], ['55 Cnc', '55 Cancri'], ['51 Peg', '51 Pegasi'], ['tau Cet', 'Tau Ceti'], ['eps Eri', 'Epsilon Eridani']];
+  for (const c of catalogue) {
+    c.key = plain(c.name);
+    const long = LONG.find(([short]) => c.name.startsWith(short));
+    c.also = long && !c.name.startsWith(long[1]) ? plain(c.name.replace(long[0], long[1])) : c.key;
+  }
   const find = (names) => { for (const n of [].concat(names)) { const hit = catalogue.find((c) => c.name === n); if (hit) return hit.dest; } return null; };
 
   const CHIPS = {
@@ -384,7 +390,7 @@
     const q = plain($('search').value);
     let hits;
     if (q) {
-      hits = catalogue.filter((c) => c.key.includes(q)).sort((a, b) => (b.key === q) - (a.key === q) || b.key.startsWith(q) - a.key.startsWith(q) || a.key.length - b.key.length);
+      hits = catalogue.filter((c) => c.key.includes(q) || c.also.includes(q)).sort((a, b) => (b.key === q || b.also === q) - (a.key === q || a.also === q) || b.key.startsWith(q) - a.key.startsWith(q) || a.key.length - b.key.length);
     } else hits = CHIPS[chip]();
     for (const b of $('chips').children) b.ariaPressed = String(!q && b.textContent === chip);
     const list = $('list');

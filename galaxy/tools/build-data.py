@@ -7,7 +7,7 @@
 
 The planets file may be in either format; the script tells them apart by the header.
 """
-import base64, csv, json, os, re, struct, sys
+import base64, csv, json, os, re, struct, sys, time
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js')
 METHODS = ['Transit', 'Radial velocity', 'Microlensing', 'Direct imaging', 'Timing', 'Astrometry', 'Other']
@@ -84,7 +84,7 @@ def planets(path):
         count += 1
     for s in systems.values():
         s[8].sort(key=lambda p: (p[2] or 0, p[1] or 0))
-    data = dict(source='NASA Exoplanet Archive' if nasa else 'Open Exoplanet Catalogue', planets=count, methods=METHODS,
+    data = dict(source='NASA Exoplanet Archive, ' + time.strftime('%B %Y') if nasa else 'Open Exoplanet Catalogue', planets=count, methods=METHODS,
                 systems=sorted(systems.values(), key=lambda s: s[3]))
     body = json.dumps(data, separators=(',', ':'), ensure_ascii=False).replace('],["', '],\n["')
     with open(os.path.join(OUT, 'data-planets.js'), 'w', encoding='utf-8') as f:
