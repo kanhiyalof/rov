@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milky Way Explorer</title>
+<meta name="description" content="Fly through the Milky Way with your hands: real stars, thousands of real exoplanets and our Solar System. By Lab of Future.">
+<meta property="og:title" content="Milky Way Explorer by Lab of Future">
+<meta property="og:description" content="Fly through real stars and thousands of real exoplanets, with your hands.">
+<meta name="theme-color" content="#050817">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23070b20'/><ellipse cx='16' cy='16' rx='13' ry='5' fill='none' stroke='%23b8ccff' stroke-width='2' transform='rotate(-25 16 16)'/><circle cx='16' cy='16' r='4.5' fill='%23ff5c42'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="start">
+<canvas id="space"></canvas>
+<canvas id="labels" role="img" aria-label="Map of the Milky Way. Use the search box to choose a star or planet."></canvas>
+<video id="video" playsinline muted aria-hidden="true"></video>
+
+<img id="logo" src="assets/logo.png" alt="Lab of Future. Be Curious">
+
+<main id="intro">
+  <h1>Milky Way Explorer</h1>
+  <p id="count"></p>
+  <div class="row">
+    <button id="enter" class="primary" disabled>Loading</button>
+    <button id="enterHands" disabled>Explore with your hands</button>
+  </div>
+  <p id="status" role="status">Turn your sound on.</p>
+</main>
+
+<section id="finder" class="app" aria-label="Search">
+  <input id="search" type="search" placeholder="Find a planet" autocomplete="off" aria-label="Search planets and stars">
+  <div id="results" hidden>
+    <div id="chips"></div>
+    <ul id="list"></ul>
+  </div>
+</section>
+
+<aside id="panel" class="app" aria-live="polite" hidden></aside>
+
+<section id="tour" class="app" hidden aria-live="polite">
+  <div><h2></h2><p></p></div>
+  <div class="row"><button data-tour="-1">Back</button><button data-tour="1" class="primary">Next</button><button data-tour="0">End tour</button></div>
+</section>
+
+<p id="scale" class="app"></p>
+<p id="hint" class="app" hidden></p>
+<div id="hands" class="app" hidden><canvas width="224" height="126"></canvas><p></p></div>
+
+<nav id="dock" class="app" aria-label="Places and tools">
+  <button data-go="galaxy">Milky Way</button>
+  <button data-go="stars">Nearby stars</button>
+  <button data-go="Solar System">Solar System</button>
+  <span></span>
+  <button id="tourButton">Tour</button>
+  <button id="handsButton" aria-pressed="false">Hands</button>
+  <button id="soundButton" aria-pressed="true">Sound on</button>
+  <button id="aboutButton">About</button>
+</nav>
+
+<dialog id="about">
+  <h2>About this map</h2>
+  <p>Every orange point is a star with planets we know of, and every other bright star near the Sun is real too, all placed by their measured distance and direction. The spiral arms follow radio measurements of the galaxy. The individual specks of the galaxy are illustrated, because no one can photograph the Milky Way from outside.</p>
+  <p>Inside a planetary system, sizes, orbits and speeds are squeezed so that everything fits. The order of the planets, the shape of their orbits and who is faster are real. Colours of exoplanets are a guess from their size and temperature.</p>
+  <p id="credits"></p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<script src="js/three.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/data-planets.js"></script>
+<script src="js/data-stars.js"></script>
+<script src="js/earth.js"></script>
+<script src="js/places.js"></script>
+<script src="js/milkyway.js"></script>
+<script src="js/system.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
