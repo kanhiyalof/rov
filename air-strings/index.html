@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Strings</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101312'/><path d='M7 5v22M16 5v17M25 5v11' stroke='%23ffd84d' stroke-width='2.5' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<video id="video" playsinline muted hidden></video>
+<canvas id="stage" aria-label="Playing area"></canvas>
+
+<main id="intro">
+  <h1>Air Strings</h1>
+  <p>Pull strings out of the air and play them with your hands.</p>
+  <div class="row">
+    <button id="start" class="primary">Start camera</button>
+    <button id="mouse">Use mouse or touch</button>
+  </div>
+  <p id="status" role="status">The video stays on your device. Nothing is uploaded.</p>
+</main>
+
+<p id="hint" hidden></p>
+
+<div id="bar" hidden>
+  <div class="group">
+    <label>Sound <select id="instrument"></select></label>
+    <label>Key <select id="key"></select></label>
+    <label>Scale <select id="scale"></select></label>
+  </div>
+  <div class="group">
+    <button data-do="harp" title="Set up eight harp strings (H)">Harp</button>
+    <button data-do="chord" title="Set up a chord to strum (G)">Chord</button>
+    <button data-do="undo" title="Remove the last string (Z)">Undo</button>
+    <button data-do="clear" title="Remove all strings (C)">Clear</button>
+  </div>
+  <div class="group">
+    <button data-do="loop" id="loop" title="Record a loop (L)">Record loop</button>
+    <button data-do="unloop" id="unloop" title="Delete the loop (K)" disabled>Delete loop</button>
+    <button data-do="film" id="film" title="Save a video with sound (R)">Save video</button>
+  </div>
+  <details id="more">
+    <summary>Settings</summary>
+    <div class="panel">
+      <label>Volume <input type="range" id="volume" min="0" max="1" step="0.01"></label>
+      <label>Camera brightness <input type="range" id="light" min="0" max="1" step="0.01"></label>
+      <label><input type="checkbox" id="echo"> Echo</label>
+      <label><input type="checkbox" id="fingers"> Play with all fingers</label>
+      <label><input type="checkbox" id="duet"> Two players (4 hands)</label>
+      <label><input type="checkbox" id="skeleton"> Show hand skeleton</label>
+      <label><input type="checkbox" id="log"> Show live log</label>
+      <label><input type="checkbox" id="mirror"> Mirror the camera</label>
+    </div>
+  </details>
+</div>
+
+<script src="js/music.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/loop.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
